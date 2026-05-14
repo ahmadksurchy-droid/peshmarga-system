@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سیستەمی بەڕێوەبردنی پێشمەرگە</title>
+    <!-- بەکارهێنانی Tailwind CSS بۆ دیزاین -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- بەکارهێنانی فۆنتی Noto Sans Arabic بۆ کوردی -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- ئایکۆنەکان -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Kufi Arabic"', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1e40af', // Blue 800
+                        secondary: '#3b82f6', // Blue 500
+                        background: '#f3f4f6', // Gray 100
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Noto Kufi Arabic', sans-serif; }
+        .tab-active { border-bottom-width: 2px; border-color: #1e40af; color: #1e40af; }
+        
+        /* دەرکەوتن و ونبوونی ئاگادارکەرەوەکان */
+        .toast-enter { transform: translateY(100%); opacity: 0; }
+        .toast-enter-active { transform: translateY(0); opacity: 1; transition: all 0.3s ease-out; }
+        .toast-exit { transform: translateY(0); opacity: 1; }
+        .toast-exit-active { transform: translateY(100%); opacity: 0; transition: all 0.3s ease-in; }
+    </style>
+</head>
+<body class="bg-background text-gray-800 min-h-screen">
+
+    <header class="bg-primary text-white shadow-md">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold flex items-center gap-2">
+                <i class="fas fa-users-cog"></i>
+                سیستەمی بەڕێوەبردنی پێشمەرگە
+            </h1>
+            <div class="text-sm">
+                <span id="currentDate" class="bg-blue-800 px-3 py-1 rounded-full shadow-inner"></span>
+            </div>
+        </div>
+    </header>
+
+    <nav class="bg-white shadow-sm mb-6 sticky top-0 z-10">
+        <div class="container mx-auto px-4 flex overflow-x-auto">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-6 py-4 font-semibold text-gray-500 hover:text-primary transition whitespace-nowrap tab-active">
+                <i class="fas fa-chart-pie ml-2"></i> داشبۆرد
+            </button>
+            <button onclick="switchTab('employees')" id="tab-employees" class="px-6 py-4 font-semibold text-gray-500 hover:text-primary transition whitespace-nowrap">
+                <i class="fas fa-users ml-2"></i> کارمەندان
+            </button>
+            <button onclick="switchTab('attendance')" id="tab-attendance" class="px-6 py-4 font-semibold text-gray-500 hover:text-primary transition whitespace-nowrap">
+                <i class="fas fa-calendar-check ml-2"></i> تۆماری دەوام
+            </button>
+            <button onclick="switchTab('leaves')" id="tab-leaves" class="px-6 py-4 font-semibold text-gray-500 hover:text-primary transition whitespace-nowrap">
+                <i class="fas fa-plane-departure ml-2"></i> مۆڵەتەکان
+            </button>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 pb-10">
+        
+        <!-- بەشی داشبۆرد -->
+        <section id="page-dashboard" class="block">
+            
+            <div class="bg-gradient-to-r from-blue-900 to-primary rounded-xl shadow-md p-6 mb-8 text-white relative overflow-hidden">
+                <!-- شێوەی باکگراوند -->
+                <i class="fas fa-clock absolute -left-10 -top-10 text-9xl opacity-10"></i>
+                
+                <div class="relative z-10 flex flex-col md:flex-row justify-between items-center gap-6">
+                    <div class="flex-1 w-full">
+                        <div class="flex justify-between items-start mb-4">
+                            <h2 class="text-xl font-bold flex items-center gap-2">
+                                <i class="fas fa-calendar-alt"></i> سوڕی دەوامی ئێستا
+                            </h2>
+                            <button onclick="openModal('cycleModal')" class="bg-white text-primary px-3 py-1.5 rounded text-sm font-semibold hover:bg-gray-100 transition shadow">
+                                <i class="fas fa-edit"></i> گۆڕینی بەروارەکان
+                            </button>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 bg-white/10 p-4 rounded-lg">
+                            <div>
+                                <p class="text-blue-200 text-sm mb-1">ڕۆژی هاتن بۆ دەوام:</p>
+                                <p class="font-bold text-lg" id="display-start-date">--/--/----</p>
+                            </div>
+                            <div>
+                                <p class="text-blue-200 text-sm mb-1">ڕۆژی چوونەوە بۆ ماڵ:</p>
+                                <p class="font-bold text-lg" id="display-end-date">--/--/----</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-6 text-center w-full md:w-64 shadow-lg text-gray-800">
+                        <div id="cycle-status" class="mb-3">
+                            <!-- باری ئێستا لێرە نیشان دەدرێت -->
+                        </div>
+                        <p class="text-gray-500 text-sm mb-1" id="cycle-countdown-label">کاتی ماوە:</p>
+                        <div class="flex items-baseline justify-center gap-1">
+                            <span id="cycle-countdown" class="text-4xl font-black text-primary">0</span>
+                            <span class="font-bold text-gray-600">ڕۆژ</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <!-- کارتی کۆی کارمەندان -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-blue-500 hover:shadow-md transition">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm text-gray-500 mb-1">کۆی کارمەندان</p>
+                            <h3 class="text-3xl font-bold text-gray-800" id="stat-total-emp">0</h3>
+                        </div>
+                        <div class="bg-blue-100 p-3 rounded-full text-blue-500">
+                            <i class="fas fa-users text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                <!-- کارتی دەوامی ئەمڕۆ -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-green-500 hover:shadow-md transition">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm text-gray-500 mb-1">ئامادەبووانی ئەمڕۆ</p>
+                            <h3 class="text-3xl font-bold text-gray-800" id="stat-present">0</h3>
+                        </div>
+                        <div class="bg-green-100 p-3 rounded-full text-green-500">
+                            <i class="fas fa-user-check text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                <!-- کارتی غیابی ئەمڕۆ -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-red-500 hover:shadow-md transition">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm text-gray-500 mb-1">غیابی ئەمڕۆ</p>
+                            <h3 class="text-3xl font-bold text-gray-800" id="stat-absent">0</h3>
+                        </div>
+                        <div class="bg-red-100 p-3 rounded-full text-red-500">
+                            <i class="fas fa-user-times text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                <!-- کارتی مۆڵەتی ئەمڕۆ -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-yellow-500 hover:shadow-md transition">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm text-gray-500 mb-1">مۆڵەتی ئەمڕۆ</p>
+                            <h3 class="text-3xl font-bold text-gray-800" id="stat-leave">0</h3>
+                        </div>
+                        <div class="bg-yellow-100 p-3 rounded-full text-yellow-600">
+                            <i class="fas fa-plane text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- زانیاری خشتەی کار -->
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <h2 class="text-lg font-bold mb-4 border-b pb-2">شێوازی دەوام (١٠ ڕۆژ کار - ٢٠ ڕۆژ پشوو)</h2>
+                <p class="text-gray-600 mb-4">ئەم سیستەمە وا دیزاین کراوە کە یارمەتیت بدات بە ئاسانی چاودێری ئەو ١٠ ڕۆژە بکەیت کە کارمەندەکانت لە دەوامن.</p>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600">
+                                <th class="p-3 border-b">ناوی کارمەند</th>
+                                <th class="p-3 border-b">کۆی ڕۆژەکانی دەوام (ئەم مانگە)</th>
+                                <th class="p-3 border-b">مۆڵەت</th>
+                                <th class="p-3 border-b">غیاب</th>
+                                <th class="p-3 border-b">ڕێژەی تەواوکردنی ١٠ ڕۆژەکە</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-summary-table">
+                            <!-- داتا بەشێوەی داینامیک لێرە دادەنرێت -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-employees" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold">لیستی کارمەندان</h2>
+                <button onclick="openModal('employeeModal')" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2">
+                    <i class="fas fa-plus"></i> زیادکردنی کارمەند
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600">
+                                <th class="p-4 border-b">#</th>
+                                <th class="p-4 border-b">ناوی سیانی</th>
+                                <th class="p-4 border-b">پۆست / ئەرک</th>
+                                <th class="p-4 border-b">ژمارەی مۆبایل</th>
+                                <th class="p-4 border-b text-center">کردارەکان</th>
+                            </tr>
+                        </thead>
+                        <tbody id="employee-table-body">
+                            <!-- کارمەندان لێرە نیشان دەدرێن -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-attendance" class="hidden">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                <h2 class="text-xl font-bold">تۆماری دەوامی ڕۆژانە</h2>
+                <div class="flex gap-2 items-center">
+                    <label for="attendance-date" class="text-gray-600">بەروار:</label>
+                    <input type="date" id="attendance-date" class="border rounded-lg px-3 py-2 focus:outline-none focus:border-primary" onchange="loadAttendanceForDate()">
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden p-6">
+                <div class="mb-4 bg-blue-50 text-blue-800 p-4 rounded-lg text-sm">
+                    <i class="fas fa-info-circle ml-1"></i>
+                    تکایە باری دەوامی کارمەندان بۆ ئەم بەروارە دیاری بکە. ئەو کارمەندانەی لە پشووی ٢٠ ڕۆژەکەدان، پێویست ناکات تۆمار بکرێن یان وەکو 'پشوو' دیاری بکرێن.
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600">
+                                <th class="p-4 border-b">ناوی کارمەند</th>
+                                <th class="p-4 border-b">پۆست</th>
+                                <th class="p-4 border-b text-center">باری دەوام</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendance-table-body">
+                            <!-- فۆڕمی دەوام لێرە نیشان دەدرێت -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-6 flex justify-end">
+                    <button onclick="saveAttendance()" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2">
+                        <i class="fas fa-save"></i> پاشکەوتکردنی دەوام
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-leaves" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold">تۆماری مۆڵەتەکان</h2>
+                <button onclick="openModal('leaveModal')" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2">
+                    <i class="fas fa-plus"></i> پێدانی مۆڵەت
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600">
+                                <th class="p-4 border-b">ناوی کارمەند</th>
+                                <th class="p-4 border-b">لە بەرواری</th>
+                                <th class="p-4 border-b">تا بەرواری</th>
+                                <th class="p-4 border-b">جۆری مۆڵەت</th>
+                                <th class="p-4 border-b">تێبینی</th>
+                                <th class="p-4 border-b text-center">سڕینەوە</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leave-table-body">
+                            <!-- مۆڵەتەکان لێرە نیشان دەدرێن -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="employeeModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-gray-50 p-4 border-b flex justify-between items-center">
+                <h3 class="font-bold text-lg" id="empModalTitle">زیادکردنی کارمەندی نوێ</h3>
+                <button onclick="closeModal('employeeModal')" class="text-gray-500 hover:text-red-500">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <form id="employeeForm" onsubmit="handleEmployeeSubmit(event)">
+                    <input type="hidden" id="empId">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 mb-2 text-sm">ناوی سیانی <span class="text-red-500">*</span></label>
+                        <input type="text" id="empName" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary" placeholder="نموونە: ئەحمەد محەمەد عەلی">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 mb-2 text-sm">پۆست / ئەرک <span class="text-red-500">*</span></label>
+                        <select id="empPosition" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary bg-white">
+                            <option value="پاسەوان">پاسەوان</option>
+                            <option value="ستاف">ستاف</option>
+                            <option value="بەڕێوەبەر">بەڕێوەبەر</option>
+                        </select>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-gray-700 mb-2 text-sm">ژمارەی مۆبایل</label>
+                        <input type="tel" id="empPhone" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary text-left" dir="ltr" placeholder="0750 000 0000">
+                    </div>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" onclick="closeModal('employeeModal')" class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-50">پاشگەزبوونەوە</button>
+                        <button type="submit" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700">پاشکەوتکردن</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="leaveModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-gray-50 p-4 border-b flex justify-between items-center">
+                <h3 class="font-bold text-lg">پێدانی مۆڵەت</h3>
+                <button onclick="closeModal('leaveModal')" class="text-gray-500 hover:text-red-500">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <form id="leaveForm" onsubmit="handleLeaveSubmit(event)">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 mb-2 text-sm">هەڵبژاردنی کارمەند <span class="text-red-500">*</span></label>
+                        <select id="leaveEmpId" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary bg-white">
+                            <!-- ناوەکان داینامیکن -->
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-gray-700 mb-2 text-sm">لە بەرواری <span class="text-red-500">*</span></label>
+                            <input type="date" id="leaveStartDate" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary">
+                        </div>
+                        <div>
+                            <label class="block text-gray-700 mb-2 text-sm">تا بەرواری <span class="text-red-500">*</span></label>
+                            <input type="date" id="leaveEndDate" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 mb-2 text-sm">جۆری مۆڵەت <span class="text-red-500">*</span></label>
+                        <select id="leaveType" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary bg-white">
+                            <option value="نەخۆشی">نەخۆشی</option>
+                            <option value="ئاسایی">ئاسایی</option>
+                            <option value="بەبێ مووچە">بەبێ مووچە</option>
+                            <option value="تر">هۆکاری تر</option>
+                        </select>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-gray-700 mb-2 text-sm">تێبینی</label>
+                        <textarea id="leaveNote" rows="2" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary" placeholder="هۆکاری مۆڵەت یان تێبینی..."></textarea>
+                    </div>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" onclick="closeModal('leaveModal')" class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-50">پاشگەزبوونەوە</button>
+                        <button type="submit" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700">تۆمارکردن</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="cycleModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-gray-50 p-4 border-b flex justify-between items-center">
+                <h3 class="font-bold text-lg text-primary"><i class="fas fa-calendar-alt"></i> ڕێکخستنی کاتی دەوام</h3>
+                <button onclick="closeModal('cycleModal')" class="text-gray-500 hover:text-red-500">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <div class="mb-4 bg-blue-50 text-blue-800 p-3 rounded-lg text-sm border-r-4 border-blue-500">
+                    تکایە بەرواری هاتن و چوونەوەی ئەم مانگەی کارمەندان دیاری بکە بۆ ئەوەی حیساباتی ڕۆژەکان بە دروستی بکرێت.
+                </div>
+                <form id="cycleForm" onsubmit="handleCycleSubmit(event)">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 mb-2 font-semibold">ڕۆژی هاتن بۆ دەوام <span class="text-red-500">*</span></label>
+                        <input type="date" id="cycleStartDate" required class="w-full border rounded-lg px-4 py-2 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-gray-700 mb-2 font-semibold">ڕۆژی چوونەوە بۆ ماڵ <span class="text-red-500">*</span></label>
+                        <input type="date" id="cycleEndDate" required class="w-full border rounded-lg px-4 py-2 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                    </div>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" onclick="closeModal('cycleModal')" class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-50 transition">داخستن</button>
+                        <button type="submit" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2">
+                            <i class="fas fa-save"></i> پاشکەوتکردن
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- مۆدێلی پرۆفایلی کارمەند -->
+    <div id="profileModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-gradient-to-r from-blue-900 to-primary p-6 text-white flex justify-between items-start">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 bg-white text-primary rounded-full flex items-center justify-center text-3xl font-bold shadow-lg">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-2xl" id="profile-name">ناوی کارمەند</h3>
+                        <p class="text-blue-200" id="profile-position">پۆست</p>
+                        <p class="text-sm mt-1 text-blue-100"><i class="fas fa-phone ml-1"></i> <span id="profile-phone" dir="ltr">0750</span></p>
+                    </div>
+                </div>
+                <button onclick="closeModal('profileModal')" class="text-white hover:text-red-300 transition">
+                    <i class="fas fa-times text-2xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto flex-1 bg-gray-50">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- بەشی غیابەکان -->
+                    <div class="bg-white rounded-xl shadow-sm border p-4">
+                        <div class="flex justify-between items-center border-b pb-3 mb-3">
+                            <h4 class="font-bold text-red-600 flex items-center gap-2"><i class="fas fa-user-times"></i> مێژووی غیابەکان</h4>
+                            <span class="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-bold">کۆی گشتی: <span id="profile-total-absent">0</span> ڕۆژ</span>
+                        </div>
+                        <div class="max-h-60 overflow-y-auto">
+                            <table class="w-full text-right text-sm border-collapse">
+                                <thead>
+                                    <tr class="text-gray-500 bg-gray-50">
+                                        <th class="p-2 border-b">بەرواری غیاب</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="profile-absent-tbody">
+                                    <!-- داتا لێرە دەبێت -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- بەشی مۆڵەتەکان -->
+                    <div class="bg-white rounded-xl shadow-sm border p-4">
+                        <div class="flex justify-between items-center border-b pb-3 mb-3">
+                            <h4 class="font-bold text-yellow-600 flex items-center gap-2"><i class="fas fa-plane-departure"></i> مێژووی مۆڵەتەکان</h4>
+                            <span class="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-bold">کۆی گشتی: <span id="profile-total-leaves">0</span> ڕۆژ</span>
+                        </div>
+                        <div class="max-h-60 overflow-y-auto">
+                            <table class="w-full text-right text-sm border-collapse">
+                                <thead>
+                                    <tr class="text-gray-500 bg-gray-50">
+                                        <th class="p-2 border-b">لە</th>
+                                        <th class="p-2 border-b">تا</th>
+                                        <th class="p-2 border-b">جۆر</th>
+                                        <th class="p-2 border-b">تێبینی</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="profile-leaves-tbody">
+                                    <!-- داتا لێرە دەبێت -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // --- داتابەیسی ناوخۆیی (بۆ ئێستا لەسەر وێبگەڕ خەزن دەبێت) ---
+        let employees = JSON.parse(localStorage.getItem('hr_employees')) || [];
+        let attendanceRecord = JSON.parse(localStorage.getItem('hr_attendance')) || {};
+        let leaves = JSON.parse(localStorage.getItem('hr_leaves')) || [];
+        
+        let shiftCycle = JSON.parse(localStorage.getItem('hr_shift_cycle')) || {
+            startDate: '2026-05-11', // بەرواری دەستپێک (بنچینەیی بۆ داواکارییەکەت)
+            endDate: '2026-05-21'    // بەرواری کۆتایی
+        };
+
+        // --- ڕێکخستنی سەرەتایی ---
+        window.onload = () => {
+            // دانانی بەرواری ئەمڕۆ
+            const today = new Date();
+            document.getElementById('currentDate').innerText = today.toLocaleDateString('ku-IQ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            // دیاریکردنی بەرواری فۆڕمی دەوام بۆ ئەمڕۆ
+            document.getElementById('attendance-date').valueAsDate = today;
+
+            // خستنەکاری داتا بۆ داشبۆرد و پەڕەکان
+            refreshAllData();
+        };
+
+        // پاشکەوتکردنی داتا لە localStorage
+        function saveData() {
+            localStorage.setItem('hr_employees', JSON.stringify(employees));
+            localStorage.setItem('hr_attendance', JSON.stringify(attendanceRecord));
+            localStorage.setItem('hr_leaves', JSON.stringify(leaves));
+            localStorage.setItem('hr_shift_cycle', JSON.stringify(shiftCycle));
+            refreshAllData();
+        }
+
+        function refreshAllData() {
+            renderEmployees();
+            updateEmployeeSelect();
+            renderLeaves();
+            loadAttendanceForDate();
+            updateDashboard();
+            renderShiftCycle(); // نوێکردنەوەی باری کاتی دەوام
+        }
+
+        // --- نیشاندان و شاردنەوەی پەڕەکان (Tabs) ---
+        function switchTab(tabName) {
+            // شاردنەوەی هەموو پەڕەکان
+            document.getElementById('page-dashboard').classList.add('hidden');
+            document.getElementById('page-employees').classList.add('hidden');
+            document.getElementById('page-attendance').classList.add('hidden');
+            document.getElementById('page-leaves').classList.add('hidden');
+
+            // لابردنی ستایلی ئەکتیڤ لە دوگمەکان
+            document.getElementById('tab-dashboard').classList.remove('tab-active');
+            document.getElementById('tab-employees').classList.remove('tab-active');
+            document.getElementById('tab-attendance').classList.remove('tab-active');
+            document.getElementById('tab-leaves').classList.remove('tab-active');
+
+            // نیشاندانی پەڕەی داواکراو
+            document.getElementById(`page-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabName}`).classList.add('tab-active');
+            
+            if(tabName === 'attendance') {
+                loadAttendanceForDate();
+            }
+        }
+
+        // --- بەڕێوەبردنی مۆدێلەکان (Modals) ---
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+            if(modalId === 'employeeModal' && !document.getElementById('empId').value) {
+                document.getElementById('employeeForm').reset();
+                document.getElementById('empModalTitle').innerText = 'زیادکردنی کارمەندی نوێ';
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+            if(modalId === 'employeeModal') {
+                document.getElementById('empId').value = '';
+            }
+        }
+
+        // --- پیشاندانی پەیامی ئاگادارکەرەوە ---
+        function showMessage(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bgColor = type === 'success' ? 'bg-green-600' : (type === 'error' ? 'bg-red-600' : 'bg-blue-600');
+            const icon = type === 'success' ? 'fa-check-circle' : (type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle');
+
+            toast.className = `${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 toast-enter-active text-sm md:text-base max-w-xs`;
+            toast.innerHTML = `<i class="fas ${icon}"></i> <span>${msg}</span>`;
+            
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('toast-enter-active');
+                toast.classList.add('toast-exit-active');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- لۆژیکی کارمەندان ---
+        function handleEmployeeSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('empId').value;
+            const name = document.getElementById('empName').value;
+            const position = document.getElementById('empPosition').value;
+            const phone = document.getElementById('empPhone').value;
+
+            if (id) {
+                // دەستکاریکردن
+                const index = employees.findIndex(emp => emp.id === id);
+                if (index !== -1) {
+                    employees[index] = { ...employees[index], name, position, phone };
+                    showMessage('زانیارییەکان نوێکرانەوە.');
+                }
+            } else {
+                // زیادکردن
+                const newEmp = {
+                    id: 'emp_' + Date.now(),
+                    name,
+                    position,
+                    phone,
+                    joinDate: new Date().toISOString()
+                };
+                employees.push(newEmp);
+                showMessage('کارمەندی نوێ بەسەرکەوتوویی زیادکرا.');
+            }
+
+            closeModal('employeeModal');
+            saveData();
+        }
+
+        function editEmployee(id) {
+            const emp = employees.find(e => e.id === id);
+            if (emp) {
+                document.getElementById('empId').value = emp.id;
+                document.getElementById('empName').value = emp.name;
+                document.getElementById('empPosition').value = emp.position;
+                document.getElementById('empPhone').value = emp.phone;
+                document.getElementById('empModalTitle').innerText = 'دەستکاریکردنی زانیاری کارمەند';
+                openModal('employeeModal');
+            }
+        }
+
+        function deleteEmployee(id) {
+            // بەکارهێنانی مۆدێلی تایبەت لەبری confirm بەپێی ڕێنماییەکان
+            const customConfirm = document.createElement('div');
+            customConfirm.className = 'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4';
+            customConfirm.innerHTML = `
+                <div class="bg-white rounded-xl p-6 max-w-sm w-full text-center">
+                    <div class="text-red-500 text-4xl mb-4"><i class="fas fa-exclamation-triangle"></i></div>
+                    <h3 class="text-lg font-bold mb-2">دڵنیایت لە سڕینەوەی ئەم کارمەندە؟</h3>
+                    <p class="text-gray-600 mb-6 text-sm">بەسڕینەوەی ئەم کارمەندە، ڕەنگە زانیارییە پەیوەندیدارەکانیشی کاریگەرییان لەسەر بێت.</p>
+                    <div class="flex justify-center gap-3">
+                        <button id="cancelDelBtn" class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-50">نەخێر</button>
+                        <button id="confirmDelBtn" class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">بەڵێ، بیسڕەوە</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(customConfirm);
+
+            document.getElementById('cancelDelBtn').onclick = () => customConfirm.remove();
+            document.getElementById('confirmDelBtn').onclick = () => {
+                employees = employees.filter(emp => emp.id !== id);
+                saveData();
+                showMessage('کارمەندەکە سڕایەوە', 'error');
+                customConfirm.remove();
+            };
+        }
+
+        function viewProfile(empId) {
+            const emp = employees.find(e => e.id === empId);
+            if (!emp) return;
+
+            // دانانی زانیارییە سەرەکییەکان
+            document.getElementById('profile-name').innerText = emp.name;
+            document.getElementById('profile-position').innerText = emp.position;
+            document.getElementById('profile-phone').innerText = emp.phone || 'تۆمارنەکراوە';
+
+            // حیسابکردن و هێنانی غیابەکان
+            let absHistory = [];
+            for (const [dateStr, records] of Object.entries(attendanceRecord)) {
+                if (records[emp.id] === 'absent') {
+                    absHistory.push(dateStr);
+                }
+            }
+            // ڕیزکردن بەپێی کات (نوێترین لە سەرەوە)
+            absHistory.sort((a, b) => new Date(b) - new Date(a)); 
+            document.getElementById('profile-total-absent').innerText = absHistory.length;
+
+            const absBody = document.getElementById('profile-absent-tbody');
+            absBody.innerHTML = '';
+            if (absHistory.length === 0) {
+                absBody.innerHTML = `<tr><td class="p-4 text-center text-gray-500 border-b">هیچ غیابێکی نییە</td></tr>`;
+            } else {
+                absHistory.forEach(date => {
+                    absBody.innerHTML += `<tr class="border-b hover:bg-gray-100"><td class="p-3" dir="ltr">${date}</td></tr>`;
+                });
+            }
+
+            // حیسابکردن و هێنانی مۆڵەتەکان
+            let empLeaves = leaves.filter(l => l.empId === emp.id);
+            empLeaves.sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
+            
+            let totalLeaveDays = 0;
+            empLeaves.forEach(l => {
+                let start = new Date(l.startDate);
+                let end = new Date(l.endDate);
+                // هەژمارکردنی ڕۆژەکانی نێوان دەستپێک و کۆتایی (خودی ڕۆژەکانیش دەگرێتەوە)
+                let diffDays = Math.ceil(Math.abs(end - start) / (1000 * 60 * 60 * 24)) + 1; 
+                totalLeaveDays += diffDays;
+            });
+            document.getElementById('profile-total-leaves').innerText = totalLeaveDays;
+
+            const leaveBody = document.getElementById('profile-leaves-tbody');
+            leaveBody.innerHTML = '';
+            if (empLeaves.length === 0) {
+                leaveBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-gray-500 border-b">هیچ مۆڵەتێکی نییە</td></tr>`;
+            } else {
+                empLeaves.forEach(l => {
+                    leaveBody.innerHTML += `
+                        <tr class="border-b hover:bg-gray-100">
+                            <td class="p-3" dir="ltr">${l.startDate}</td>
+                            <td class="p-3" dir="ltr">${l.endDate}</td>
+                            <td class="p-3"><span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs">${l.type}</span></td>
+                            <td class="p-3 text-gray-500 truncate max-w-[100px]" title="${l.note || ''}">${l.note || '-'}</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            openModal('profileModal');
+        }
+
+        function renderEmployees() {
+            const tbody = document.getElementById('employee-table-body');
+            tbody.innerHTML = '';
+            
+            if (employees.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-500">هیچ کارمەندێک تۆمار نەکراوە.</td></tr>`;
+                return;
+            }
+
+            employees.forEach((emp, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 border-b last:border-0';
+                tr.innerHTML = `
+                    <td class="p-4">${index + 1}</td>
+                    <td class="p-4 font-semibold">${emp.name}</td>
+                    <td class="p-4 text-gray-600">${emp.position}</td>
+                    <td class="p-4" dir="ltr"><span class="bg-gray-100 px-2 py-1 rounded text-sm">${emp.phone || '-'}</span></td>
+                    <td class="p-4 text-center">
+                        <div class="flex justify-center gap-2">
+                            <button onclick="viewProfile('${emp.id}')" class="text-teal-600 hover:bg-teal-50 p-2 rounded transition" title="پرۆفایلی کارمەند"><i class="fas fa-user-circle"></i></button>
+                            <button onclick="editEmployee('${emp.id}')" class="text-blue-500 hover:bg-blue-50 p-2 rounded transition" title="دەستکاری"><i class="fas fa-edit"></i></button>
+                            <button onclick="deleteEmployee('${emp.id}')" class="text-red-500 hover:bg-red-50 p-2 rounded transition" title="سڕینەوە"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateEmployeeSelect() {
+            const select = document.getElementById('leaveEmpId');
+            select.innerHTML = '<option value="">-- هەڵبژێرە --</option>';
+            employees.forEach(emp => {
+                select.innerHTML += `<option value="${emp.id}">${emp.name}</option>`;
+            });
+        }
+
+        // --- لۆژیکی دەوام (Attendance) ---
+        function loadAttendanceForDate() {
+            const dateStr = document.getElementById('attendance-date').value;
+            if(!dateStr) return;
+
+            const tbody = document.getElementById('attendance-table-body');
+            tbody.innerHTML = '';
+
+            if (employees.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="p-6 text-center text-gray-500">تکایە سەرەتا کارمەند زیاد بکە لە بەشی کارمەندان.</td></tr>`;
+                return;
+            }
+
+            // وەرگرتنی داتای ئەم ڕۆژە ئەگەر هەبێت
+            const todayData = attendanceRecord[dateStr] || {};
+
+            employees.forEach(emp => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b last:border-0';
+                
+                // دۆزینەوەی ئەگەر ئەم کارمەندە مۆڵەتی هەیە لەم ڕۆژەدا
+                const isLeave = checkLeaveForDate(emp.id, dateStr);
+                
+                // دیاریکردنی باری پێشوەختە
+                let currentStatus = isLeave ? 'leave' : (todayData[emp.id] || 'rest'); 
+                
+                let statusHtml = '';
+                if(isLeave) {
+                    statusHtml = `<span class="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-semibold flex items-center justify-center gap-1 w-max mx-auto"><i class="fas fa-plane"></i> لە مۆڵەتدایە</span>
+                                  <input type="hidden" name="status_${emp.id}" value="leave">`;
+                } else {
+                    statusHtml = `
+                        <div class="flex justify-center gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="status_${emp.id}" value="present" ${currentStatus === 'present' ? 'checked' : ''} class="hidden peer">
+                                <div class="px-3 py-1 border rounded-lg peer-checked:bg-green-500 peer-checked:text-white peer-checked:border-green-500 hover:bg-gray-50 transition text-sm">هاتوو</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="status_${emp.id}" value="absent" ${currentStatus === 'absent' ? 'checked' : ''} class="hidden peer">
+                                <div class="px-3 py-1 border rounded-lg peer-checked:bg-red-500 peer-checked:text-white peer-checked:border-red-500 hover:bg-gray-50 transition text-sm">غیاب</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="status_${emp.id}" value="rest" ${currentStatus === 'rest' ? 'checked' : ''} class="hidden peer">
+                                <div class="px-3 py-1 border rounded-lg peer-checked:bg-gray-500 peer-checked:text-white peer-checked:border-gray-500 hover:bg-gray-50 transition text-sm">پشوو</div>
+                            </label>
+                        </div>
+                    `;
+                }
+
+                tr.innerHTML = `
+                    <td class="p-4 font-semibold">${emp.name}</td>
+                    <td class="p-4 text-gray-500 text-sm">${emp.position}</td>
+                    <td class="p-4">${statusHtml}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveAttendance() {
+            const dateStr = document.getElementById('attendance-date').value;
+            if(!dateStr) {
+                showMessage('تکایە بەروار دیاری بکە', 'error');
+                return;
+            }
+
+            if(!attendanceRecord[dateStr]) {
+                attendanceRecord[dateStr] = {};
+            }
+
+            let savedCount = 0;
+            employees.forEach(emp => {
+                const radios = document.getElementsByName(`status_${emp.id}`);
+                let status = 'rest'; // Default
+                for(let i=0; i<radios.length; i++){
+                    if(radios[i].checked || radios[i].type === 'hidden'){
+                        status = radios[i].value;
+                        break;
+                    }
+                }
+                attendanceRecord[dateStr][emp.id] = status;
+                savedCount++;
+            });
+
+            saveData();
+            showMessage(`دەوامی ${savedCount} کارمەند بۆ بەرواری ${dateStr} پاشکەوتکرا.`);
+        }
+
+        // --- لۆژیکی مۆڵەتەکان ---
+        function handleLeaveSubmit(e) {
+            e.preventDefault();
+            const empId = document.getElementById('leaveEmpId').value;
+            const startDate = document.getElementById('leaveStartDate').value;
+            const endDate = document.getElementById('leaveEndDate').value;
+            const type = document.getElementById('leaveType').value;
+            const note = document.getElementById('leaveNote').value;
+
+            if(new Date(startDate) > new Date(endDate)) {
+                showMessage('بەرواری کۆتایی ناتوانێت پێش بەرواری دەستپێک بێت!', 'error');
+                return;
+            }
+
+            const newLeave = {
+                id: 'leave_' + Date.now(),
+                empId,
+                startDate,
+                endDate,
+                type,
+                note
+            };
+
+            leaves.push(newLeave);
+            closeModal('leaveModal');
+            document.getElementById('leaveForm').reset();
+            saveData();
+            showMessage('مۆڵەتەکە بەسەرکەوتوویی تۆمارکرا.');
+        }
+
+        function deleteLeave(leaveId) {
+            leaves = leaves.filter(l => l.id !== leaveId);
+            saveData();
+            showMessage('مۆڵەتەکە سڕایەوە.', 'error');
+        }
+
+        function renderLeaves() {
+            const tbody = document.getElementById('leave-table-body');
+            tbody.innerHTML = '';
+
+            if (leaves.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-500">هیچ مۆڵەتێک تۆمار نەکراوە.</td></tr>`;
+                return;
+            }
+
+            // پیشاندانی مۆڵەتەکان (نوێترین لە سەرەوە)
+            const sortedLeaves = [...leaves].sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
+
+            sortedLeaves.forEach(leave => {
+                const emp = employees.find(e => e.id === leave.empId);
+                const empName = emp ? emp.name : 'کارمەندی سڕاوە';
+                
+                const tr = document.createElement('tr');
+                tr.className = 'border-b last:border-0 hover:bg-gray-50';
+                tr.innerHTML = `
+                    <td class="p-4 font-semibold">${empName}</td>
+                    <td class="p-4 text-sm" dir="ltr">${leave.startDate}</td>
+                    <td class="p-4 text-sm" dir="ltr">${leave.endDate}</td>
+                    <td class="p-4"><span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm">${leave.type}</span></td>
+                    <td class="p-4 text-gray-500 text-sm max-w-xs truncate" title="${leave.note}">${leave.note || '-'}</td>
+                    <td class="p-4 text-center">
+                        <button onclick="deleteLeave('${leave.id}')" class="text-red-500 hover:bg-red-50 p-2 rounded transition"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // پشکنین ئایا کارمەندێک لە بەروارێکی دیاریکراودا مۆڵەتی هەیە
+        function checkLeaveForDate(empId, dateStr) {
+            const targetDate = new Date(dateStr).getTime();
+            return leaves.some(leave => {
+                if(leave.empId !== empId) return false;
+                const start = new Date(leave.startDate).getTime();
+                const end = new Date(leave.endDate).getTime();
+                // بۆ ئەوەی دڵنیابین کە ڕۆژی کۆتاییش دەگرێتەوە
+                return targetDate >= start && targetDate <= end + 86400000 - 1; 
+            });
+        }
+
+        // --- داشبۆرد و ئامارەکان ---
+        function updateDashboard() {
+            // ١. ئامارە گشتییەکانی سەرەوە
+            const todayStr = new Date().toISOString().split('T')[0]; // YYYY-MM-DD لە کاتی ناوخۆیی ڕەنگە جیاواز بێت، بەڵام بۆ سادەیی بەکاردێت
+            // باشترە بەروارەکەی ناو input ەکە وەربگرین وەک بەرواری 'ئەمڕۆ'ی ناو سیستەم
+            const currentSelectedDate = document.getElementById('attendance-date').value || todayStr;
+
+            const totalEmps = employees.length;
+            document.getElementById('stat-total-emp').innerText = totalEmps;
+
+            let presentToday = 0;
+            let absentToday = 0;
+            let leaveToday = 0;
+
+            const todayData = attendanceRecord[currentSelectedDate] || {};
+
+            employees.forEach(emp => {
+                const isLeave = checkLeaveForDate(emp.id, currentSelectedDate);
+                if (isLeave) {
+                    leaveToday++;
+                } else {
+                    const status = todayData[emp.id];
+                    if (status === 'present') presentToday++;
+                    if (status === 'absent') absentToday++;
+                }
+            });
+
+            document.getElementById('stat-present').innerText = presentToday;
+            document.getElementById('stat-absent').innerText = absentToday;
+            document.getElementById('stat-leave').innerText = leaveToday;
+
+            // ٢. خشتەی ئاماری مانگانە (حسابی ئەو ١٠ ڕۆژە دەوامە)
+            const summaryTbody = document.getElementById('dashboard-summary-table');
+            summaryTbody.innerHTML = '';
+
+            if (employees.length === 0) {
+                summaryTbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500">زانیاری نییە</td></tr>`;
+                return;
+            }
+
+            // دیاریکردنی مانگی ئێستا
+            const [currentYear, currentMonth] = currentSelectedDate.split('-');
+
+            employees.forEach(emp => {
+                let totalPresent = 0;
+                let totalAbsent = 0;
+                let totalLeaveDays = 0; // ڕۆژەکانی مۆڵەت لەم مانگەدا
+
+                // گەڕان بەناو تەواوی تۆمارەکانی دەوام
+                for (const [dateStr, records] of Object.entries(attendanceRecord)) {
+                    if (dateStr.startsWith(`${currentYear}-${currentMonth}`)) {
+                        // تەنها ئەگەر ڕۆژەکە مۆڵەت نەبێت حیسابی بۆ دەکەین بۆ دەوام و غیاب
+                        if(!checkLeaveForDate(emp.id, dateStr)) {
+                            if (records[emp.id] === 'present') totalPresent++;
+                            if (records[emp.id] === 'absent') totalAbsent++;
+                        }
+                    }
+                }
+
+                // حیسابکردنی ڕۆژەکانی مۆڵەت بۆ ئەم مانگە بۆ ئەم کارمەندە
+                // (لۆژیکێکی سادەکراو بۆ دۆزینەوەی ژمارەی ڕۆژەکان لە ناو مانگەکە)
+                leaves.forEach(leave => {
+                    if(leave.empId === emp.id) {
+                        let start = new Date(leave.startDate);
+                        let end = new Date(leave.endDate);
+                        
+                        // بازدان بەسەر هەموو ڕۆژەکانی ناو مۆڵەتەکە
+                        for(let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+                            let dStr = d.toISOString().split('T')[0];
+                            if(dStr.startsWith(`${currentYear}-${currentMonth}`)) {
+                                totalLeaveDays++;
+                            }
+                        }
+                    }
+                });
+
+                // ڕێژەی سەدی بۆ تەواوکردنی ١٠ ڕۆژەکە
+                // (مۆڵەت وەک ڕۆژی هاتوو هەژمار دەکرێت بۆ پڕکردنەوەی ١٠ ڕۆژەکە بەپێی یاسای زۆر شوێن)
+                const effectiveDays = totalPresent + totalLeaveDays; 
+                let progressPercent = (effectiveDays / 10) * 100;
+                if (progressPercent > 100) progressPercent = 100;
+
+                let progressColor = 'bg-blue-500';
+                if(progressPercent === 100) progressColor = 'bg-green-500';
+                else if (totalAbsent > 0 && effectiveDays < 10) progressColor = 'bg-red-400';
+
+                const tr = document.createElement('tr');
+                tr.className = 'border-b last:border-0 hover:bg-gray-50';
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold">${emp.name}</td>
+                    <td class="p-3"><span class="font-bold text-lg text-blue-700">${totalPresent}</span> ڕۆژ</td>
+                    <td class="p-3"><span class="text-yellow-600">${totalLeaveDays}</span></td>
+                    <td class="p-3"><span class="text-red-600 font-bold">${totalAbsent}</span></td>
+                    <td class="p-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-gray-500 w-8">${effectiveDays}/10</span>
+                            <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                <div class="${progressColor} h-2.5 rounded-full" style="width: ${progressPercent}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                `;
+                summaryTbody.appendChild(tr);
+            });
+        }
+
+        function renderShiftCycle() {
+            if (!shiftCycle.startDate || !shiftCycle.endDate) return;
+
+            const start = new Date(shiftCycle.startDate);
+            const end = new Date(shiftCycle.endDate);
+            const today = new Date();
+            
+            // سفرکردنەوەی کاتژمێرەکان بۆ حیساباتی دروستی ڕۆژەکان
+            today.setHours(0,0,0,0);
+            start.setHours(0,0,0,0);
+            end.setHours(0,0,0,0);
+
+            // نیشاندانی بەروارەکان بە فۆرماتی کوردی
+            document.getElementById('display-start-date').innerText = start.toLocaleDateString('ku-IQ');
+            document.getElementById('display-end-date').innerText = end.toLocaleDateString('ku-IQ');
+            
+            // دانانی بەروارەکان لەناو مۆدێلی گۆڕینەکەش
+            document.getElementById('cycleStartDate').value = shiftCycle.startDate;
+            document.getElementById('cycleEndDate').value = shiftCycle.endDate;
+
+            const statusEl = document.getElementById('cycle-status');
+            const countdownEl = document.getElementById('cycle-countdown');
+            const countdownLabel = document.getElementById('cycle-countdown-label');
+
+            if (today >= start && today < end) {
+                // کاتی دەوامە
+                statusEl.innerHTML = '<span class="bg-green-100 text-green-800 px-4 py-1.5 rounded-full text-sm font-bold shadow-sm inline-block"><i class="fas fa-briefcase ml-1"></i> لە دەوامین</span>';
+                const diffTime = Math.abs(end - today);
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                countdownLabel.innerText = 'ڕۆژی ماوە بۆ چوونەوە';
+                countdownEl.innerText = diffDays;
+                countdownEl.className = 'text-4xl font-black text-green-600';
+            } else if (today < start) {
+                // هێشتا کاتی دەوام نەهاتووە (لە ماڵەوەن)
+                statusEl.innerHTML = '<span class="bg-blue-100 text-blue-800 px-4 py-1.5 rounded-full text-sm font-bold shadow-sm inline-block"><i class="fas fa-home ml-1"></i> لە پشووین (ماڵەوە)</span>';
+                const diffTime = Math.abs(start - today);
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                countdownLabel.innerText = 'ڕۆژی ماوە بۆ دەوام';
+                countdownEl.innerText = diffDays;
+                countdownEl.className = 'text-4xl font-black text-blue-600';
+            } else {
+                // دەوام تەواو بووە، پێویستە خشتەی نوێ دابنرێت
+                statusEl.innerHTML = '<span class="bg-gray-100 text-gray-800 px-4 py-1.5 rounded-full text-sm font-bold shadow-sm inline-block"><i class="fas fa-check-circle ml-1"></i> دەوام کۆتایی هاتووە</span>';
+                countdownLabel.innerText = 'تکایە بەرواری نوێ دیاری بکە';
+                countdownEl.innerText = '0';
+                countdownEl.className = 'text-4xl font-black text-gray-400';
+            }
+        }
+
+        function handleCycleSubmit(e) {
+            e.preventDefault();
+            const start = document.getElementById('cycleStartDate').value;
+            const end = document.getElementById('cycleEndDate').value;
+
+            if(new Date(start) >= new Date(end)) {
+                showMessage('هەڵە: ڕۆژی چوونەوە ناتوانێت پێش ڕۆژی هاتن بێت یان هەمان ڕۆژ بێت.', 'error');
+                return;
+            }
+
+            shiftCycle = { startDate: start, endDate: end };
+            saveData();
+            closeModal('cycleModal');
+            showMessage('کاتی دەوام بەسەرکەوتوویی نوێکرایەوە.');
+        }
+
+    </script>
+</body>
+</html>
